@@ -1,4 +1,4 @@
-﻿components:
+components:
   - component: cpu
     interval: 10s
     metrics:
@@ -791,4 +791,12 @@
         cn_name: "发送字节"
         priority: Medium
         unit: "B"
+        static: false
+  - component: ub
+    interval: 10s
+    metrics:
+      - name: ub_link_status
+        cn_name: "UB链路状态"
+        priority: High
+        unit: "-"
         static: false

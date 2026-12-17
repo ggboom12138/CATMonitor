@@ -27,6 +27,9 @@ collectors:
   network:
     enabled: true
     interval: 3s
+  ub:
+    enabled: true
+    interval: 5s
 
 storage:
   data_dir: /var/lib/catmonitor/data

@@ -481,7 +481,7 @@ const app = (() => {
     // filters: per-chart device filter value (baseKey -> "all" | "c:<card>"
     // | "s:<card>.<chip>") — each chart filters independently.
     const state = { component: null, compCache: {}, historyCache: {}, chartCtrls: [], filters: {}, timeRange: "realtime", chartAreaEl: null, chartAreaFor: null };
-    const COMPONENTS = ["cpu", "memory", "disk", "gpu", "npu", "network", "chassis"];
+    const COMPONENTS = ["cpu", "memory", "disk", "gpu", "npu", "network", "chassis", "ub"];
 
     async function refresh() {
       let detail;
@@ -1165,6 +1165,7 @@ const app = (() => {
     npu: ["npu_utilization", "npu_temperature", "npu_memory_usage", "npu_power_draw"],
     network: ["network_throughput", "network_packet_count", "network_error_packets", "network_dropped_packets"],
     chassis: ["chassis_inlet_temp", "chassis_outlet_temp", "chassis_power", "chassis_fan_speed"],
+    ub: ["ub_link_status"],
   };
 
   // Series display names + units for the per-metric charts (keys follow
@@ -1197,6 +1198,7 @@ const app = (() => {
     chassis_outlet_temp: { label: "出风口温度", unit: "°C" },
     chassis_power: { label: "整机功耗", unit: "W" },
     chassis_fan_speed: { label: "风扇转速", unit: "RPM" },
+    ub_link_status: { label: "UB 链路状态", unit: "" },
   };
 
   function seriesMeta(key) {

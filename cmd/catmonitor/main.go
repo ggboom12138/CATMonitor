@@ -35,6 +35,7 @@ import (
 	_ "github.com/Computing-Availability-Tools/CATMonitor/internal/collectors/memory"
 	_ "github.com/Computing-Availability-Tools/CATMonitor/internal/collectors/network"
 	_ "github.com/Computing-Availability-Tools/CATMonitor/internal/collectors/npu"
+	_ "github.com/Computing-Availability-Tools/CATMonitor/internal/collectors/ub"
 	"github.com/Computing-Availability-Tools/CATMonitor/internal/version"
 )
 

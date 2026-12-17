@@ -1,4 +1,4 @@
-﻿components:
+components:
   - component: cpu
     interval: 10s
     metrics:
@@ -360,3 +360,10 @@
         priority: Medium
       - name: fan_power
         priority: Medium
+  - component: ub
+    interval: 10s
+    metrics:
+      - name: ub_link_status
+        cn_name: "UB链路状态"
+        priority: High
+        unit: "-"
