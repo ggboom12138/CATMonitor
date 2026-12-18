@@ -162,10 +162,10 @@ const SERIES_LABELS = {
   network_throughput: '网络吞吐最大 (bytes/s)', network_packet_count: '网络包速率最大 (个/s)',
   network_error_packets: '网络错包最大 (次)', network_dropped_packets: '网络丢包最大 (次)',
   // UB (Unified Bus).
-  ub_link_status: 'UB 链路状态最高 (0=down 1=up)',
-  ub_crc_errors: 'UB CRC 错误最高 (次)',
-  ub_phy_reinit_count: 'UB 重初始化最高 (次)',
-  ub_tx_packets: 'UB 发送包最大 (个)',
+  ub_link_status: 'UB 链路状态（有端口在线=1，全部断开=0）',
+  ub_crc_errors: 'UB CRC 错误（各端口取最高，次）',
+  ub_phy_reinit_count: 'UB 重初始化次数（各端口取最高）',
+  ub_tx_packets: 'UB 发送包数（各端口取最高）',
 };
 
 const SERIES_ORDER = {
