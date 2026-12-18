@@ -6,6 +6,7 @@ package ub
 import (
 	"fmt"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -115,6 +116,16 @@ func (c *UBCollector) Collect() ([]collector.Metric, error) {
 		c.staticMetrics = c.collectStaticInfo(ports)
 	})
 	all = append(all, c.staticMetrics...)
+
+	// Sort for deterministic output: concurrent goroutines complete in
+	// varying order, so the metrics slice would be non-deterministic without
+	// this. Sort by metric name, then by the port label (chip+port).
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].Name != all[j].Name {
+			return all[i].Name < all[j].Name
+		}
+		return all[i].Labels["port"] < all[j].Labels["port"]
+	})
 
 	return all, nil
 }
