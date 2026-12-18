@@ -80,6 +80,13 @@ var TrackedSeries = []seriesSpec{
 	{component: "chassis", name: "outlet_temp", key: "chassis_outlet_temp", mode: 1},
 	{component: "chassis", name: "power", key: "chassis_power", mode: 1},
 	{component: "chassis", name: "fan_speed", key: "chassis_fan_speed", mode: 1, split: "fan"},
+	// UB (Unified Bus interconnect via ubctl): per-port split uses the
+	// combined "port" label (c{chip}_{portId}) because different chips can
+	// share the same port_id. Phase 1: 4 core metrics for charts.
+	{component: "ub", name: "ub_link_status", key: "ub_link_status", mode: 1, split: "port"},
+	{component: "ub", name: "ub_crc_errors", key: "ub_crc_errors", mode: 1, split: "port"},
+	{component: "ub", name: "ub_phy_reinit_count", key: "ub_phy_reinit_count", mode: 1, split: "port"},
+	{component: "ub", name: "ub_tx_packets", key: "ub_tx_packets", mode: 1, split: "port"},
 }
 
 // StaticMetricNames is the set of metric names the collectors emit once at

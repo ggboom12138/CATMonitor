@@ -1015,7 +1015,20 @@ const app = (() => {
       return String(card);
     }
 
+    // For UB: parse "c{chip}_{port}" → "芯片N:端口0xX"
+    function ubPortLabel(port) {
+      const m = String(port).match(/^c(\d+)_(0x[\da-fA-F]+)$/);
+      if (m) return `芯片${m[1]}:端口${m[2]}`;
+      return String(port);
+    }
+
     function deviceLabel(component, id, chip) {
+      if (component === "ub") {
+        // Parse "c{chip}_{portId}" format → "芯片1:端口0x4"
+        const m = String(id).match(/^c(\d+)_(0x[\da-fA-F]+)$/);
+        if (m) return `芯片${m[1]}:端口${m[2]}`;
+        return String(id);
+      }
       if (component === "npu" || component === "gpu") return npuLabel(id, chip);
       const prefix = deviceLabelPrefix(component);
       return prefix ? `${prefix} ${id}` : id;
@@ -1029,7 +1042,14 @@ const app = (() => {
       const options = [{ label: "全部", value: "all" }];
       const isNpu = component === "npu" || component === "gpu";
       const cards = [...new Set(entries.filter((s) => s.card != null).map((s) => s.card))]
-        .sort((a, b) => (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b));
+        .sort((a, b) => {
+          // Try numeric parse first (handles "0x..." hex and plain decimal).
+          const na = parseInt(a, 0);
+          const nb = parseInt(b, 0);
+          if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+          // Fallback: natural sort (numeric:true handles "c0_0x4" < "c0_0x10").
+          return a.localeCompare(b, undefined, { numeric: true });
+        });
       for (const card of cards) {
         const chips = [...new Set(entries.filter((s) => s.card === card && s.chip != null).map((s) => s.chip))]
           .sort((a, b) => (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b));
@@ -1058,6 +1078,10 @@ const app = (() => {
     }
 
     function chartSeriesLabel(s, meta, component) {
+      if (component === "ub") {
+        if (s.card != null) return ubPortLabel(s.card);
+        return meta.label;
+      }
       if (component === "npu" || component === "gpu") {
         if (s.chip != null) return npuLabel(s.card, s.chip);
         if (s.card != null) return String(s.card);
@@ -1120,12 +1144,18 @@ const app = (() => {
         ui.append(grid, shell);
         const spanSec = Math.round(chartSeries[0].points.length * intervalMs / 1000);
         const spanLabel = spanSec >= 60 ? `约 ${Math.round(spanSec / 60)} 分钟` : `约 ${spanSec} 秒`;
+        // Cumulative counters with diff:true are plotted as deltas (rate)
+        // instead of raw cumulative values, so the chart shows "how fast
+        // the counter is growing" rather than "how much it has grown total".
+        const plotSeries = meta.diff
+          ? chartSeries.map((s) => ({ label: chartSeriesLabel(s, meta, comp.component), points: diffPoints(s.points) }))
+          : chartSeries.map((s) => ({ label: chartSeriesLabel(s, meta, comp.component), points: s.points }));
         const ctrl = charts.renderChart(shell, {
           title: meta.label,
           sub: `${comp.component} · 最新快照 ${fmt.timeHM(comp.timestamp)}`,
           range: `${chartSeries[0].points.length} 点 · ${spanLabel}`,
           unit: meta.unit,
-          series: chartSeries.map((s) => ({ label: chartSeriesLabel(s, meta, comp.component), points: s.points })),
+          series: plotSeries,
           filter: {
             options: filterOptions(entries, comp.component, ifaceStatus),
             value: filterValue,
@@ -1138,6 +1168,19 @@ const app = (() => {
         state.chartCtrls.push({ key: baseKey, count: chartSeries.length, ctrl });
       }
       ui.append(container, grid);
+    }
+
+    // diffPoints converts cumulative counter points to per-interval deltas:
+    // [[t0,v0],[t1,v1],...] → [[t0,0],[t1,v1-v0],...]. Negative deltas
+    // (counter reset, daemon restart) are clamped to 0.
+    function diffPoints(points) {
+      if (!points || points.length < 2) return points || [];
+      const out = [[points[0][0], 0]];
+      for (let i = 1; i < points.length; i++) {
+        const delta = points[i][1] - points[i - 1][1];
+        out.push([points[i][0], Math.max(0, delta)]);
+      }
+      return out;
     }
 
     function destroyCharts() {
@@ -1165,7 +1208,7 @@ const app = (() => {
     npu: ["npu_utilization", "npu_temperature", "npu_memory_usage", "npu_power_draw"],
     network: ["network_throughput", "network_packet_count", "network_error_packets", "network_dropped_packets"],
     chassis: ["chassis_inlet_temp", "chassis_outlet_temp", "chassis_power", "chassis_fan_speed"],
-    ub: ["ub_link_status", "ub_crc_errors", "ub_retry_requests", "ub_retry_acks", "ub_phy_reinit_count", "ub_rx_err_packets", "ub_tx_packets", "ub_rx_packets", "ub_tx_ctrl_packets", "ub_rx_ctrl_packets", "ub_link_width"],
+    ub: ["ub_link_status", "ub_crc_errors", "ub_phy_reinit_count", "ub_tx_packets"],
   };
 
   // Series display names + units for the per-metric charts (keys follow
@@ -1199,16 +1242,9 @@ const app = (() => {
     chassis_power: { label: "整机功耗", unit: "W" },
     chassis_fan_speed: { label: "风扇转速", unit: "RPM" },
     ub_link_status: { label: "UB 链路状态", unit: "" },
-    ub_crc_errors: { label: "UB CRC 错误", unit: "次" },
-    ub_retry_requests: { label: "UB 重试请求", unit: "次" },
-    ub_retry_acks: { label: "UB 重试确认", unit: "次" },
-    ub_phy_reinit_count: { label: "UB 物理层重初始化", unit: "次" },
-    ub_rx_err_packets: { label: "UB 接收错误包", unit: "次" },
-    ub_tx_packets: { label: "UB 发送包", unit: "个" },
-    ub_rx_packets: { label: "UB 接收包", unit: "个" },
-    ub_tx_ctrl_packets: { label: "UB 发送控制包", unit: "个" },
-    ub_rx_ctrl_packets: { label: "UB 接收控制包", unit: "个" },
-    ub_link_width: { label: "UB 链路宽度", unit: "lane" },
+    ub_crc_errors: { label: "UB CRC 错误增速", unit: "次/周期", diff: true },
+    ub_phy_reinit_count: { label: "UB 重初始化次数", unit: "次" },
+    ub_tx_packets: { label: "UB 发送包速率", unit: "个/周期", diff: true },
   };
 
   function seriesMeta(key) {

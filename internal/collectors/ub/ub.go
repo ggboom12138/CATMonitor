@@ -292,7 +292,9 @@ func parseLinkWidth(text string, p ubPort) []collector.Metric {
 	return nil
 }
 
-// newMetric builds a UB metric with standard labels.
+// newMetric builds a UB metric with standard labels. The "port" label is a
+// combined chip+port identifier used by the tracked-series split — it must be
+// unique across devices because different chips can share the same port_id.
 func newMetric(name string, value float64, p ubPort) collector.Metric {
 	return collector.Metric{
 		Name:  name,
@@ -301,6 +303,9 @@ func newMetric(name string, value float64, p ubPort) collector.Metric {
 			"chip_id": p.ChipID,
 			"die_id":  p.DieID,
 			"port_id": p.PortID,
+			// Combined device identifier for the history ring split: "c1_0x4"
+			// = chip 1, port 0x4. The UI parses this for display.
+			"port": fmt.Sprintf("c%s_%s", p.ChipID, p.PortID),
 		},
 		Component: "ub",
 	}
