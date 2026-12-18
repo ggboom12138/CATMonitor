@@ -406,8 +406,6 @@ const METRIC_DESCRIPTIONS = {
   ub_tx_ctrl_packets: 'UB 发送控制包累计数',
   ub_rx_ctrl_packets: 'UB 接收控制包累计数',
   ub_link_width: 'UB 链路宽度（lane 数）',
-  ub_fw_version: 'UB 固件版本',
-  ub_port_config: 'UB 端口配置',
 };
 
 const NAV_ORDER = ['cpu', 'memory', 'disk', 'gpu', 'npu', 'network', 'chassis', 'ub'];
