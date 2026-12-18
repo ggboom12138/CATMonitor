@@ -161,6 +161,11 @@ const SERIES_LABELS = {
   disk_io_wait: 'IO Wait (%)', disk_iops: '磁盘 IOPS 最大 (次/s)', disk_throughput: '磁盘吞吐最大 (MB/s)',
   network_throughput: '网络吞吐最大 (bytes/s)', network_packet_count: '网络包速率最大 (个/s)',
   network_error_packets: '网络错包最大 (次)', network_dropped_packets: '网络丢包最大 (次)',
+  // UB (Unified Bus).
+  ub_link_status: 'UB 链路状态最高 (0=down 1=up)',
+  ub_crc_errors: 'UB CRC 错误最高 (次)',
+  ub_phy_reinit_count: 'UB 重初始化最高 (次)',
+  ub_tx_packets: 'UB 发送包最大 (个)',
 };
 
 const SERIES_ORDER = {
@@ -170,6 +175,7 @@ const SERIES_ORDER = {
   gpu_utilization: 0, gpu_memory_usage: 1, gpu_temperature: 2,
   npu_utilization: 0, npu_temperature: 1, npu_memory_usage: 2, npu_power_draw: 3,
   network_throughput: 0, network_packet_count: 1, network_error_packets: 2, network_dropped_packets: 3,
+  ub_link_status: 0, ub_crc_errors: 1, ub_phy_reinit_count: 2, ub_tx_packets: 3,
 };
 
 const METRIC_DESCRIPTIONS = {
@@ -388,9 +394,23 @@ const METRIC_DESCRIPTIONS = {
   inlet_temp: '进风口温度',
   outlet_temp: '出风口温度',
   fan_power: '风扇功耗',
+  // UB (Unified Bus)
+  ub_link_status: 'UB 链路状态（0=down 1=up）',
+  ub_crc_errors: 'UB CRC 校验错误累计次数',
+  ub_retry_requests: 'UB 重试请求累计次数',
+  ub_retry_acks: 'UB 重试确认累计次数',
+  ub_phy_reinit_count: 'UB 物理层重初始化次数',
+  ub_rx_err_packets: 'UB 接收错误包数',
+  ub_tx_packets: 'UB 发送业务包累计数',
+  ub_rx_packets: 'UB 接收业务包累计数',
+  ub_tx_ctrl_packets: 'UB 发送控制包累计数',
+  ub_rx_ctrl_packets: 'UB 接收控制包累计数',
+  ub_link_width: 'UB 链路宽度（lane 数）',
+  ub_fw_version: 'UB 固件版本',
+  ub_port_config: 'UB 端口配置',
 };
 
-const NAV_ORDER = ['cpu', 'memory', 'disk', 'gpu', 'npu', 'network'];
+const NAV_ORDER = ['cpu', 'memory', 'disk', 'gpu', 'npu', 'network', 'chassis', 'ub'];
 
 const LABEL_PRIORITY = [
   'npu_id', 'chip_id', 'gpu_id', 'core', 'cpu', 'node', 'die', 'zone',
