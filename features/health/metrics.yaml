@@ -800,3 +800,63 @@ components:
         priority: High
         unit: "-"
         static: false
+      - name: ub_crc_errors
+        cn_name: "UB CRC错误数"
+        priority: High
+        unit: "次"
+        static: false
+      - name: ub_retry_requests
+        cn_name: "UB重试请求数"
+        priority: High
+        unit: "次"
+        static: false
+      - name: ub_retry_acks
+        cn_name: "UB重试确认数"
+        priority: Medium
+        unit: "次"
+        static: false
+      - name: ub_phy_reinit_count
+        cn_name: "UB物理层重初始化次数"
+        priority: High
+        unit: "次"
+        static: false
+      - name: ub_rx_err_packets
+        cn_name: "UB接收错误包数"
+        priority: Medium
+        unit: "次"
+        static: false
+      - name: ub_tx_packets
+        cn_name: "UB发送包数"
+        priority: Medium
+        unit: "个"
+        static: false
+      - name: ub_rx_packets
+        cn_name: "UB接收包数"
+        priority: Medium
+        unit: "个"
+        static: false
+      - name: ub_tx_ctrl_packets
+        cn_name: "UB发送控制包数"
+        priority: Low
+        unit: "个"
+        static: false
+      - name: ub_rx_ctrl_packets
+        cn_name: "UB接收控制包数"
+        priority: Low
+        unit: "个"
+        static: false
+      - name: ub_link_width
+        cn_name: "UB链路宽度"
+        priority: Medium
+        unit: "lane"
+        static: false
+      - name: ub_fw_version
+        cn_name: "UB固件版本"
+        priority: Low
+        unit: "-"
+        static: true
+      - name: ub_port_config
+        cn_name: "UB端口配置"
+        priority: Low
+        unit: "-"
+        static: true

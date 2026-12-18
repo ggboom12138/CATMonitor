@@ -1165,7 +1165,7 @@ const app = (() => {
     npu: ["npu_utilization", "npu_temperature", "npu_memory_usage", "npu_power_draw"],
     network: ["network_throughput", "network_packet_count", "network_error_packets", "network_dropped_packets"],
     chassis: ["chassis_inlet_temp", "chassis_outlet_temp", "chassis_power", "chassis_fan_speed"],
-    ub: ["ub_link_status"],
+    ub: ["ub_link_status", "ub_crc_errors", "ub_retry_requests", "ub_retry_acks", "ub_phy_reinit_count", "ub_rx_err_packets", "ub_tx_packets", "ub_rx_packets", "ub_tx_ctrl_packets", "ub_rx_ctrl_packets", "ub_link_width"],
   };
 
   // Series display names + units for the per-metric charts (keys follow
@@ -1199,6 +1199,16 @@ const app = (() => {
     chassis_power: { label: "整机功耗", unit: "W" },
     chassis_fan_speed: { label: "风扇转速", unit: "RPM" },
     ub_link_status: { label: "UB 链路状态", unit: "" },
+    ub_crc_errors: { label: "UB CRC 错误", unit: "次" },
+    ub_retry_requests: { label: "UB 重试请求", unit: "次" },
+    ub_retry_acks: { label: "UB 重试确认", unit: "次" },
+    ub_phy_reinit_count: { label: "UB 物理层重初始化", unit: "次" },
+    ub_rx_err_packets: { label: "UB 接收错误包", unit: "次" },
+    ub_tx_packets: { label: "UB 发送包", unit: "个" },
+    ub_rx_packets: { label: "UB 接收包", unit: "个" },
+    ub_tx_ctrl_packets: { label: "UB 发送控制包", unit: "个" },
+    ub_rx_ctrl_packets: { label: "UB 接收控制包", unit: "个" },
+    ub_link_width: { label: "UB 链路宽度", unit: "lane" },
   };
 
   function seriesMeta(key) {
