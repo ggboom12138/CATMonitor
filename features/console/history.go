@@ -20,24 +20,26 @@ var defaultHistoryComponents = []string{"cpu", "memory", "disk", "gpu", "npu", "
 
 // HistoryRecorder periodically fetches ALL component snapshots for every
 // online node and appends them as compact JSONL lines to daily files.
+// It also feeds the TrendTracker (in-memory ring buffers for real-time
+// charts, independent of the daemon's TrackedSeries).
 // Auto-cleanup removes files older than the configured retention.
 type HistoryRecorder struct {
 	probe  Probe
 	reg    *Registry
 	cfg    HistoryConfig
 	logger *slog.Logger
+	trend  *TrendTracker
 	mu     sync.Mutex // serializes file writes
 	// Components is the list of components to record (all by default).
 	Components []string
 }
 
 // NewHistoryRecorder builds the recorder; the caller starts it via Run(ctx).
-func NewHistoryRecorder(probe Probe, reg *Registry, cfg HistoryConfig, logger *slog.Logger) *HistoryRecorder {
+// Retention defaults are preset by DefaultConfig (3 days; "0d" in the yaml
+// keeps history files forever and disables cleanup).
+func NewHistoryRecorder(probe Probe, reg *Registry, cfg HistoryConfig, trend *TrendTracker, logger *slog.Logger) *HistoryRecorder {
 	if cfg.Interval <= 0 {
 		cfg.Interval = 15 * time.Second
-	}
-	if cfg.Retention <= 0 {
-		cfg.Retention = 72 * time.Hour // default: 3 days
 	}
 	if cfg.Dir == "" {
 		cfg.Dir = "/var/lib/catmonitor-console/history"
@@ -50,6 +52,7 @@ func NewHistoryRecorder(probe Probe, reg *Registry, cfg HistoryConfig, logger *s
 		reg:        reg,
 		cfg:        cfg,
 		logger:     logger,
+		trend:      trend,
 		Components: defaultHistoryComponents,
 	}
 }
@@ -89,6 +92,8 @@ func (r *HistoryRecorder) Run(ctx context.Context) {
 }
 
 // recordAll fetches and records all component snapshots for all online nodes.
+// Each fetch feeds both the TrendTracker (in-memory, real-time charts) and
+// the daily history files.
 func (r *HistoryRecorder) recordAll(ctx context.Context) {
 	for _, v := range r.reg.Views() {
 		if v.Status != StatusOnline {
@@ -99,6 +104,15 @@ func (r *HistoryRecorder) recordAll(ctx context.Context) {
 			if err != nil {
 				continue // silently skip: component may not exist on this node
 			}
+			// Feed the TrendTracker (real-time charts use these ring buffers).
+			if r.trend != nil && snap != nil && len(snap.Metrics) > 0 {
+				raw := make([]RawMetric, len(snap.Metrics))
+				for i, m := range snap.Metrics {
+					raw[i] = RawMetric{Name: m.Name, Value: m.Value, Labels: m.Labels}
+				}
+				r.trend.Record(v.Name, comp, raw)
+			}
+			// Write to history files.
 			r.appendSnapshot(v.Name, snap)
 		}
 	}
@@ -107,14 +121,15 @@ func (r *HistoryRecorder) recordAll(ctx context.Context) {
 // appendSnapshot writes one JSONL line per component-timestamp.
 // Metric keys are flattened as "name" or "name:npu/chip" for NPU/GPU
 // metrics (unified identifier: card_id/chip_id) or "name:label_value" for
-// other per-device metrics. This preserves chip-level distinction and
-// prevents same-card different-chip metrics from overwriting each other.
+// other per-device metrics. Per-core CPU entries (1684 metrics) are
+// skipped — only the 26 known series are stored, keeping files small
+// (a full day of CPU data drops from ~400MB to ~1MB).
 func (r *HistoryRecorder) appendSnapshot(nodeName string, snap *snapshot.CompSnapshot) {
 	if len(snap.Metrics) == 0 {
 		return
 	}
 	ts := time.Now().Unix()
-	metrics := make(map[string]float64, len(snap.Metrics))
+	metrics := make(map[string]float64, 64)
 	for _, m := range snap.Metrics {
 		key := m.Name
 		// NPU/GPU: unified "npu/chip" or "npu" (when chip is absent/empty).
@@ -127,14 +142,38 @@ func (r *HistoryRecorder) appendSnapshot(nodeName string, snap *snapshot.CompSna
 			key = m.Name + ":" + gid
 		} else {
 			// Other per-device metrics: first matching label value.
-			for _, lk := range []string{"device", "interface", "fan", "core", "type", "direction", "mount_point", "field"} {
+			for _, lk := range []string{"device", "interface", "fan", "port", "core", "type", "direction", "mount_point", "field"} {
 				if v, ok := m.Labels[lk]; ok && v != "" {
 					key = m.Name + ":" + v
 					break
 				}
 			}
 		}
+
+		// Whitelist filter: only store known series (matches the frontend's
+		// SERIES_META). Skips per-core CPU, per-field memory, raw noise.
+		seriesKey := snap.Component + "_" + m.Name
+		if !knownSeries[seriesKey] {
+			// Special mapping for network error/dropped.
+			if snap.Component == "network" && m.Name == "error_count" {
+				if v, ok := m.Labels["type"]; ok {
+					if strings.Contains(v, "err") {
+						seriesKey = "network_error_packets"
+					} else if strings.Contains(v, "drop") {
+						seriesKey = "network_dropped_packets"
+					}
+				}
+			}
+			if !knownSeries[seriesKey] {
+				continue // not a known series, skip
+			}
+		}
+
 		metrics[key] = m.Value
+	}
+
+	if len(metrics) == 0 {
+		return
 	}
 
 	line, err := json.Marshal(map[string]any{
@@ -149,8 +188,7 @@ func (r *HistoryRecorder) appendSnapshot(nodeName string, snap *snapshot.CompSna
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	// One directory per node, one file per component per day: a query for
-	// node X's CPU only reads that node's CPU file, never other nodes' data.
+	// One directory per node, one file per component per day.
 	nodeDir := filepath.Join(r.cfg.Dir, nodeName)
 	os.MkdirAll(nodeDir, 0o755)
 	file := filepath.Join(nodeDir, "metrics-"+time.Now().Format("20060102")+"-"+snap.Component+".jsonl")
@@ -165,8 +203,12 @@ func (r *HistoryRecorder) appendSnapshot(nodeName string, snap *snapshot.CompSna
 
 // Cleanup removes history files older than the configured retention.
 // Walks each node directory (dir/<node>/metrics-YYYYMMDD-component.jsonl).
+// Retention 0 ("0d") keeps files forever — cleanup is skipped entirely.
 func (r *HistoryRecorder) Cleanup() {
-	cutoff := time.Now().Add(-r.cfg.Retention).Format("20060102")
+	if r.cfg.Retention <= 0 {
+		return
+	}
+	cutoff := time.Now().Add(-r.cfg.Retention.Duration()).Format("20060102")
 	var removed int
 
 	// Iterate node directories

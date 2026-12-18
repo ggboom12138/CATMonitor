@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -32,12 +33,13 @@ type Server struct {
 	auth    *AuthManager
 	history *HistoryConfig
 	ai      *AIHandler
+	trend   *TrendTracker
 	logger  *slog.Logger
 }
 
 // NewServer builds the console server.
-func NewServer(store *FleetStore, probe Probe, cm *ConfigManager, poller *Poller, auth *AuthManager, histCfg *HistoryConfig, ai *AIHandler, logger *slog.Logger) *Server {
-	return &Server{store: store, probe: probe, config: cm, poller: poller, auth: auth, history: histCfg, ai: ai, logger: logger}
+func NewServer(store *FleetStore, probe Probe, cm *ConfigManager, poller *Poller, auth *AuthManager, histCfg *HistoryConfig, ai *AIHandler, trend *TrendTracker, logger *slog.Logger) *Server {
+	return &Server{store: store, probe: probe, config: cm, poller: poller, auth: auth, history: histCfg, ai: ai, trend: trend, logger: logger}
 }
 
 // Routes wires the embedded static UI and the JSON API.
@@ -154,7 +156,89 @@ func (s *Server) handleComponent(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "node fetch failed"})
 		return
 	}
+	// Replace the daemon's history (ring buffers from TrackedSeries) with
+	// console's own TrendTracker data. This makes console completely
+	// independent of the daemon's tracked-series definitions — web's
+	// series are never modified.
+	if s.trend != nil {
+		comp.History = buildHistoryFromTrends(component, s.trend.Query(name, component))
+	}
 	writeJSON(w, http.StatusOK, comp)
+}
+
+// knownSeries is the set of series keys the frontend's SERIES_META defines.
+// buildHistoryFromTrends only produces history entries for these keys —
+// raw per-core / auxiliary metrics are skipped (the daemon's original
+// TrackedSeries was equally selective).
+var knownSeries = map[string]bool{
+	"cpu_usage": true, "cpu_load_average": true, "cpu_temperature": true, "cpu_avg_freq": true,
+	"memory_usage": true, "memory_swap_usage": true, "memory_swap_in": true, "memory_fragmentation": true,
+	"disk_iops": true, "disk_throughput": true, "disk_read_latency": true, "disk_write_latency": true,
+	"gpu_utilization": true, "gpu_memory_usage": true, "gpu_temperature": true,
+	"npu_utilization": true, "npu_temperature": true, "npu_memory_usage": true, "npu_power_draw": true,
+	"network_throughput": true, "network_packet_count": true, "network_error_packets": true, "network_dropped_packets": true,
+	"chassis_inlet_temp": true, "chassis_outlet_temp": true, "chassis_power": true, "chassis_fan_speed": true,
+	"ub_link_status": true, "ub_crc_errors": true, "ub_phy_reinit_count": true, "ub_tx_packets": true,
+}
+
+// buildHistoryFromTrends converts TrendTracker series (key: "metric:device")
+// into CompSnapshot's history format (key: "prefix_metric@card.chip" → []float64),
+// so the frontend's existing historyToSeries pipeline works unchanged.
+// Only known series are produced; per-core numeric suffixes are skipped
+// (CPU per-core data would produce 128 lines in the "all" view).
+func buildHistoryFromTrends(component string, trends []TrendSeries) map[string][]float64 {
+	history := make(map[string][]float64)
+	for _, ts := range trends {
+		parts := strings.SplitN(ts.Key, ":", 2)
+		metricName := parts[0]
+		var device string
+		if len(parts) > 1 {
+			device = parts[1]
+		}
+
+		seriesKey := component + "_" + metricName
+
+		// Special mapping for network error/dropped packets.
+		if component == "network" && metricName == "error_count" {
+			if strings.Contains(device, "err") {
+				seriesKey = "network_error_packets"
+			} else if strings.Contains(device, "drop") {
+				seriesKey = "network_dropped_packets"
+			}
+		}
+
+		// Skip unknown series (not in the frontend's SERIES_META).
+		if !knownSeries[seriesKey] {
+			continue
+		}
+
+		// Skip per-core CPU entries ("usage:0" → "usage:127"): they would
+		// produce 128 lines. Keep only the aggregate (device="total" or "").
+		// NPU card/chip ("2/0") and disk/network device names are kept.
+		var suffix string
+		if device != "" && device != "total" {
+			// Pure numeric suffixes without "/" are per-core CPU — skip.
+			if component == "cpu" && !strings.Contains(device, "/") {
+				continue
+			}
+			suffix = strings.ReplaceAll(device, "/", ".")
+		}
+
+		key := seriesKey
+		if suffix != "" {
+			key = seriesKey + "@" + suffix
+		}
+
+		if len(ts.Points) == 0 {
+			continue
+		}
+		values := make([]float64, len(ts.Points))
+		for i, p := range ts.Points {
+			values[i] = p.V
+		}
+		history[key] = values
+	}
+	return history
 }
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
