@@ -19,8 +19,7 @@ const MANIFEST = {
   chassis: { title: '机箱', headline: null,
              key: [ 'power', 'inlet_temp', 'outlet_temp', {name:'fan_power', max:true} ] },
   ub: { title: 'UB 互连', headline: null,
-        key: [ {name:'ub_link_status', max:true}, {name:'ub_crc_errors', max:true},
-               {name:'ub_phy_reinit_count', max:true}, {name:'ub_tx_packets', max:true} ] },
+        key: [ {name:'ub_crc_errors', max:true}, {name:'ub_tx_packets', max:true} ] },
 };
 
 const METRIC_NAMES = {
