@@ -18,6 +18,9 @@ const MANIFEST = {
                     {name:'error_count', sum:true} ] },
   chassis: { title: '机箱', headline: null,
              key: [ 'power', 'inlet_temp', 'outlet_temp', {name:'fan_power', max:true} ] },
+  ub: { title: 'UB 互连', headline: null,
+        key: [ {name:'ub_link_status', max:true}, {name:'ub_crc_errors', max:true},
+               {name:'ub_phy_reinit_count', max:true}, {name:'ub_tx_packets', max:true} ] },
 };
 
 const METRIC_NAMES = {
@@ -34,6 +37,13 @@ const METRIC_NAMES = {
   rx_bytes_total: '接收字节', tx_bytes_total: '发送字节',
   error_count: '错误计数', connection_count: '连接数',
   interface_status: '接口状态', usage_detail: '明细', packet_count: '包计数',
+  // UB (Unified Bus).
+  ub_link_status: '链路状态', ub_crc_errors: 'CRC 错误',
+  ub_retry_requests: '重试请求', ub_retry_acks: '重试确认',
+  ub_phy_reinit_count: '重初始化', ub_rx_err_packets: '接收错误包',
+  ub_tx_packets: '发送包', ub_rx_packets: '接收包',
+  ub_tx_ctrl_packets: '发送控制包', ub_rx_ctrl_packets: '接收控制包',
+  ub_link_width: '链路宽度',
   // v0.2.0 CPU source-layer metrics.
   user_time: '用户时间', nice_time: 'Nice 时间', system_time: '系统时间',
   idle_time: '空闲时间', iowait_time: 'IO 等待时间', irq_time: '中断时间',
